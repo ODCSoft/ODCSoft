@@ -24,9 +24,10 @@ function Write-Shape($text, $family, $size, $x, $y, $side, $fill) {
   @{ svg = "<path fill=`"$fill`" d=`"$s`"/>"; right = $r.Right + $dx }
 }
 $tile = @(90,0,470,0,560,90,560,470,470,560,90,560,0,470,0,90)
-# the ring in two pieces, on a square of 560
-$late = @(90,0,268,0,268,140,150,140,150,268,0,268,0,90)
-$done = @(292,0,470,0,560,90,560,470,470,560,90,560,0,470,0,292,150,292,150,420,320,420,420,320,420,240,320,140,292,140)
+# O, D and C, each 100 wide and 136 high: outline, then hole
+$letterO = @(20,0,80,0,100,20,100,116,80,136,20,136,0,116,0,20); $holeO = @(34,27,66,27,73,34,73,102,66,109,34,109,27,102,27,34)
+$letterD = @(0,0,68,0,100,32,100,104,68,136,0,136); $holeD = @(27,27,57,27,73,43,73,93,57,109,27,109)
+$letterC = @(20,0,80,0,100,20,100,48,73,48,73,34,66,27,34,27,27,34,27,102,34,109,66,109,73,102,73,88,100,88,100,116,80,136,20,136,0,116,0,20)
 $tick = @(230,435,470,195,400,125,230,295,160,225,90,295)
 function Poly($a, $k, $x, $y, $fill, $more = '') {
   $t = for ($i = 0; $i -lt $a.Count; $i += 2) { "$(N ($a[$i]*$k+$x)),$(N ($a[$i+1]*$k+$y))" }
@@ -37,18 +38,18 @@ $bg = '#0C0C0E'; $blue = '#5B8CFF'; $orange = '#FF9F1C'; $white = '#F5F5F8'; $gr
 # avatar
 $n = 1000; $b = New-Object Drawing.Bitmap $n, $n; $g = [Drawing.Graphics]::FromImage($b)
 $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'; $g.Clear([Drawing.ColorTranslator]::FromHtml($bg))
-$z = 1.1; $d = ($n - 560 * $z) / 2
-foreach ($q in @($late, $orange), @($done, $blue)) {
-  $o = for ($i = 0; $i -lt $q[0].Count; $i += 2) { New-Object Drawing.PointF ($q[0][$i] * $z + $d), ($q[0][$i+1] * $z + $d) }
-  $g.FillPolygon((New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml($q[1]))), [Drawing.PointF[]]$o)
+$z = 2.55; $left = (1000 - 328 * $z) / 2; $top = (1000 - 136 * $z) / 2
+foreach ($q in @($letterO, 0, $white), @($holeO, 0, $bg), @($letterD, 114, $blue), @($holeD, 114, $bg), @($letterC, 228, $orange)) {
+  $pts = for ($i = 0; $i -lt $q[0].Count; $i += 2) { New-Object Drawing.PointF (($q[0][$i] + $q[1]) * $z + $left), ($q[0][$i+1] * $z + $top) }
+  $g.FillPolygon((New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml($q[2]))), [Drawing.PointF[]]$pts)
 }
 $g.Dispose(); $b.Save("$out\avatar.png")
 
 # banner: its bar fills up, and turns blue at 100%
 $css = '<style>.f{transform-origin:0 0;animation:f 2.6s cubic-bezier(.4,0,.2,1) both}.o{animation:o 2.6s linear both}@keyframes f{from{transform:scaleX(0)}}@keyframes o{0%,92%{fill:#FF9F1C}100%{fill:#5B8CFF}}@media (prefers-reduced-motion:reduce){.f,.o{animation:none}}</style>'
-$o = Write-Shape 'ODC' $brand 170 300 152 0 $white; $f = Write-Shape 'Soft' $brand 170 ($o.right + 14) 152 0 $blue
+$soft = Write-Shape 'Soft' $brand 192 444 152 0 $white
 $s = "<svg xmlns=`"http://www.w3.org/2000/svg`" viewBox=`"0 0 1200 330`" role=`"img`" aria-label=`"ODCSoft`">$css<rect width=`"1200`" height=`"330`" fill=`"$bg`"/>"
-$s += (Poly $late 0.32 80 62 $orange) + (Poly $done 0.32 80 62 $blue) + $o.svg + $f.svg
+$s += (Poly $letterO 1 80 84 $white) + (Poly $holeO 1 80 84 $bg) + (Poly $letterD 1 194 84 $blue) + (Poly $holeD 1 194 84 $bg) + (Poly $letterC 1 308 84 $orange) + $soft.svg
 $s += "<rect x=`"80`" y=`"276`" width=`"1040`" height=`"18`" fill=`"$line`"/><g transform=`"translate(80 276)`"><g class=`"f`"><rect class=`"o`" width=`"1040`" height=`"18`" fill=`"$blue`"/></g></g></svg>"
 [IO.File]::WriteAllText("$out\banner.svg", $s, $utf)
 
